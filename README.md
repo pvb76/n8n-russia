@@ -43,3 +43,5 @@ Ready-to-import n8n workflows for Russian business services (Bitrix24, 1C OData,
 Структура и код узлов проверены автоматически; на живых аккаунтах каждого сервиса пока проверены не все. Писалось под n8n 1.x (узлы Code v2, HTTP Request v4.2). Нашли ошибку или нужен сценарий под ваш сервис — откройте Issue. Понравилось — поставьте звезду.
 
 Делает [Гуманетрия](https://gumanetriya.ru) — человек и ИИ вместе. Лицензия MIT.
+
+Сайт, бюро и штурманская целиком — в репозитории [gumanetriya-verf](https://github.com/pvb76/gumanetriya-verf).
