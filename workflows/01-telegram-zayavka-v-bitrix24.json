@@ -1,0 +1,166 @@
+{
+  "name": "Telegram → заявка в Битрикс24 + ответ клиенту",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Telegram: новое сообщение",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram бот"
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aB24_WEBHOOK",
+              "name": "B24_WEBHOOK",
+              "value": "https://ВАШ.bitrix24.ru/rest/1/КЛЮЧ/",
+              "type": "string"
+            },
+            {
+              "id": "aISTOCHNIK",
+              "name": "ISTOCHNIK",
+              "value": "Telegram-бот",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Разбор заявки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const m = $('Telegram: новое сообщение').first().json.message || {};\nconst f = m.from || {};\nreturn [{ json: { chat_id: m.chat && m.chat.id, imya: [f.first_name, f.last_name].filter(Boolean).join(' ') || 'Без имени', login: f.username ? '@' + f.username : '', tekst: m.text || m.caption || '(вложение)' } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Лид в Битрикс24",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.B24_WEBHOOK + 'crm.lead.add.json' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { TITLE: 'Заявка из Telegram: ' + $json.imya, NAME: $json.imya, SOURCE_ID: 'OTHER', SOURCE_DESCRIPTION: $('Настройки').first().json.ISTOCHNIK, COMMENTS: $json.tekst + '\\n' + $json.login + ' chat_id ' + $json.chat_id } }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Ответ клиенту",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "chatId": "={{ $('Разбор заявки').first().json.chat_id }}",
+        "text": "={{ 'Спасибо! Заявка №' + $json.result + ' принята, ответим в ближайшее время.' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram бот"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram: новое сообщение": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Разбор заявки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разбор заявки": {
+      "main": [
+        [
+          {
+            "node": "Лид в Битрикс24",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Лид в Битрикс24": {
+      "main": [
+        [
+          {
+            "node": "Ответ клиенту",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -1,0 +1,129 @@
+{
+  "name": "Почта (IMAP) → лид в Битрикс24 без рассылок",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Новое письмо",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "options": {}
+      },
+      "credentials": {
+        "imap": {
+          "id": "",
+          "name": "Почта (IMAP)"
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aB24_WEBHOOK",
+              "name": "B24_WEBHOOK",
+              "value": "https://ВАШ.bitrix24.ru/rest/1/КЛЮЧ/",
+              "type": "string"
+            },
+            {
+              "id": "aSTOP",
+              "name": "STOP",
+              "value": "noreply,no-reply,mailer-daemon,уведомлен",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Отсев рассылок",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const stop = $('Настройки').first().json.STOP.split(',').map(s => s.trim().toLowerCase());\nreturn $('Новое письмо').all().filter(i => { const f = String(i.json.from || '').toLowerCase(); const s = String(i.json.subject || '').toLowerCase(); return !stop.some(w => w && (f.includes(w) || s.includes(w))); }).map(i => ({ json: { ot: i.json.from, tema: i.json.subject || '(без темы)', tekst: String(i.json.textPlain || i.json.text || '').slice(0, 3000) } }));"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Лид в Битрикс24",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.B24_WEBHOOK + 'crm.lead.add.json' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { TITLE: 'Письмо: ' + $json.tema, SOURCE_ID: 'EMAIL', COMMENTS: 'От: ' + $json.ot + '\\n\\n' + $json.tekst } }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Новое письмо": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Отсев рассылок",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Отсев рассылок": {
+      "main": [
+        [
+          {
+            "node": "Лид в Битрикс24",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

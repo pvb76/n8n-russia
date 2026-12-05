@@ -1,0 +1,148 @@
+{
+  "name": "Kwork → свежие заказы по словам, пока откликов мало",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Каждые 10 минут",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aKATEGORII",
+              "name": "KATEGORII",
+              "value": "11,41",
+              "type": "string"
+            },
+            {
+              "id": "aSLOVA",
+              "name": "SLOVA",
+              "value": "бот,n8n,автоматиз,битрикс,1с,интеграц",
+              "type": "string"
+            },
+            {
+              "id": "aMAX_OTKLIKOV",
+              "name": "MAX_OTKLIKOV",
+              "value": "15",
+              "type": "string"
+            },
+            {
+              "id": "aTG_BOT_TOKEN",
+              "name": "TG_BOT_TOKEN",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aTG_CHAT_ID",
+              "name": "TG_CHAT_ID",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Свежие заказы Kwork",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Настройки').first().json; const slova = cfg.SLOVA.toLowerCase().split(',').map(x => x.trim()).filter(Boolean);\nconst s = $getWorkflowStaticData('global'); s.seen = s.seen || {}; const out = [];\nfor (const c of cfg.KATEGORII.split(',')) { let t = ''; try { t = await this.helpers.httpRequest({ url: 'https://kwork.ru/projects', qs: { c: c.trim() }, headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 30000 }); } catch (e) { continue; }\n  const i = t.indexOf('window.stateData='); if (i < 0) continue; const cut = (str, a) => { let dep = 0, inS = false, esc = false; for (let k = a; k < str.length; k++) { const ch = str[k]; if (inS) { if (esc) esc = false; else if (ch === '\\\\') esc = true; else if (ch === '\"') inS = false; continue; } if (ch === '\"') inS = true; else if (ch === '{') dep++; else if (ch === '}' && --dep === 0) return str.slice(a, k + 1); } return ''; };\n  let d; try { d = JSON.parse(cut(t, i + 17)); } catch (e) { continue; }\n  for (const w of (d.wantsListData && d.wantsListData.pagination && d.wantsListData.pagination.data) || []) {\n    if (s.seen[w.id]) continue; s.seen[w.id] = Date.now(); const txt = (w.name + ' ' + (w.description || '')).toLowerCase();\n    if (slova.length && !slova.some(x => txt.includes(x))) continue;\n    if (Number(w.kwork_count || 0) > Number(cfg.MAX_OTKLIKOV)) continue;\n    out.push({ json: { tekst: '🟢 ' + w.name + '\\nБюджет до ' + (w.possiblePriceLimit || w.priceLimit) + ' ₽ · откликов ' + w.kwork_count + '\\nhttps://kwork.ru/projects/' + w.id } }); }\n  await new Promise(z => setTimeout(z, 4000)); }\nfor (const k of Object.keys(s.seen)) if (Date.now() - s.seen[k] > 14 * 864e5) delete s.seen[k];\nreturn out;"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Сообщение в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Настройки').first().json.TG_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Настройки').first().json.TG_CHAT_ID, text: $json.tekst, disable_web_page_preview: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 10 минут": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Свежие заказы Kwork",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Свежие заказы Kwork": {
+      "main": [
+        [
+          {
+            "node": "Сообщение в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -1,0 +1,190 @@
+{
+  "name": "1С (OData) → утренняя сводка счетов в Telegram",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Каждый будний день 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aODATA",
+              "name": "ODATA",
+              "value": "https://ваш-сервер/база/odata/standard.odata/",
+              "type": "string"
+            },
+            {
+              "id": "aTG_BOT_TOKEN",
+              "name": "TG_BOT_TOKEN",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aTG_CHAT_ID",
+              "name": "TG_CHAT_ID",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Счета за 30 дней (OData 1С)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Настройки').first().json.ODATA + 'Document_СчетНаОплатуПокупателю' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$format",
+              "value": "json"
+            },
+            {
+              "name": "$filter",
+              "value": "={{ \"Date ge datetime'\" + new Date(Date.now() - 30*864e5).toISOString().slice(0,19) + \"' and Posted eq true\" }}"
+            },
+            {
+              "name": "$select",
+              "value": "Number,Date,СуммаДокумента,Контрагент/Description"
+            },
+            {
+              "name": "$expand",
+              "value": "Контрагент"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "1С: пользователь OData"
+        }
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Сводка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const v = $json.value || []; const sum = v.reduce((a, x) => a + Number(x['СуммаДокумента'] || 0), 0);\nconst top = v.sort((a, b) => b['СуммаДокумента'] - a['СуммаДокумента']).slice(0, 10).map(x => '• ' + x.Number + ' ' + ((x['Контрагент'] || {}).Description || '') + ' — ' + Number(x['СуммаДокумента']).toLocaleString('ru-RU') + ' ₽');\nreturn [{ json: { tekst: '1С: счетов за 30 дней ' + v.length + ' на ' + sum.toLocaleString('ru-RU') + ' ₽\\n' + top.join('\\n') } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Сообщение в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Настройки').first().json.TG_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Настройки').first().json.TG_CHAT_ID, text: $json.tekst, disable_web_page_preview: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Каждый будний день 9:00": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Счета за 30 дней (OData 1С)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Счета за 30 дней (OData 1С)": {
+      "main": [
+        [
+          {
+            "node": "Сводка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сводка": {
+      "main": [
+        [
+          {
+            "node": "Сообщение в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

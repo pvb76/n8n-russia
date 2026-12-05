@@ -1,0 +1,131 @@
+{
+  "name": "Трендовик: что растёт в цифровом мире (без базы и без ИИ)",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Каждый день 6:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aTG_BOT_TOKEN",
+              "name": "TG_BOT_TOKEN",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aTG_CHAT_ID",
+              "name": "TG_CHAT_ID",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Сбор и счёт слов",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rss = [['google-trends-ru','https://trends.google.com/trending/rss?geo=RU'],['habr','https://habr.com/ru/rss/news/?fl=ru'],['vc.ru','https://vc.ru/rss/all'],['producthunt','https://www.producthunt.com/feed'],['hackernews','https://hnrss.org/frontpage?count=60']];\nconst stop = new Set('этот,чтобы,когда,будет,может,можно,более,также,после,через,почему,какие,какой,только,нужно,года,году,with,from,that,this,your,what,have,will,about,into,more,than,just,make,using,build,first,there,their,they,when,which,would,could,best,made,show'.split(','));\nconst s = $getWorkflowStaticData('global'); s.dni = s.dni || {}; const den = new Date().toISOString().slice(0, 10); const cnt = {}; const src = {};\nconst dec = x => x.replace(/<!\\[CDATA\\[|\\]\\]>/g, '').replace(/&amp;/g, '&').replace(/<[^>]+>/g, '');\nfor (const [name, url] of rss) { let x = ''; try { x = await this.helpers.httpRequest({ url, headers: { 'User-Agent': 'Mozilla/5.0 n8n-trendovik' }, timeout: 30000 }); } catch (e) { continue; }\n  for (const it of String(x).split(/<item[\\s>]|<entry[\\s>]/).slice(1, 81)) { const t = (it.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/) || [])[1]; if (!t) continue;\n    for (const w of new Set(dec(t).toLowerCase().split(/[^а-яёa-z0-9+#]+/))) { if (w.length < 4 || /^\\d+$/.test(w) || stop.has(w)) continue; cnt[w] = (cnt[w] || 0) + 1; (src[w] = src[w] || new Set()).add(name); } } }\ns.dni[den] = Object.fromEntries(Object.entries(cnt).map(([w, n]) => [w, [n, [...src[w]].join(',')]]));\nconst dni = Object.keys(s.dni).sort(); while (dni.length > 14) delete s.dni[dni.shift()];\nconst sum = (ds) => { const r = {}; for (const d of ds) for (const [w, [n, g]] of Object.entries(s.dni[d] || {})) { r[w] = r[w] || [0, new Set()]; r[w][0] += n; g.split(',').forEach(x => r[w][1].add(x)); } return r; };\nconst nov = sum(dni.slice(-7)), star = sum(dni.slice(-14, -7));\nconst top = Object.entries(nov).filter(([w, [n]]) => n >= 4).map(([w, [n, g]]) => ({ w, n, bylo: (star[w] || [0])[0], ist: g.size, rost: (n + 1) / (((star[w] || [0])[0]) + 1) }))\n  .sort((a, b) => (b.ist >= 2) - (a.ist >= 2) || b.rost * Math.log(b.n + 1) - a.rost * Math.log(a.n + 1)).slice(0, 25);\nconst ponedelnik = new Date().getDay() === 1;\nif (!ponedelnik && dni.length > 1) return [];\nreturn [{ json: { tekst: 'Трендовик: что выросло за 7 дней (слово · сейчас · было · источников)\\n' + top.map((x, i) => (i + 1) + '. ' + x.w + ' · ' + x.n + ' · ' + x.bylo + ' · ' + x.ist).join('\\n') } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Сообщение в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Настройки').first().json.TG_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Настройки').first().json.TG_CHAT_ID, text: $json.tekst, disable_web_page_preview: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Каждый день 6:00": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Сбор и счёт слов",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сбор и счёт слов": {
+      "main": [
+        [
+          {
+            "node": "Сообщение в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

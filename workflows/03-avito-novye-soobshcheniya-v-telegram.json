@@ -1,0 +1,235 @@
+{
+  "name": "Авито → новые сообщения покупателей в Telegram",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Каждые 5 минут",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aAVITO_CLIENT_ID",
+              "name": "AVITO_CLIENT_ID",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aAVITO_CLIENT_SECRET",
+              "name": "AVITO_CLIENT_SECRET",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aAVITO_USER_ID",
+              "name": "AVITO_USER_ID",
+              "value": "номер профиля",
+              "type": "string"
+            },
+            {
+              "id": "aTG_BOT_TOKEN",
+              "name": "TG_BOT_TOKEN",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aTG_CHAT_ID",
+              "name": "TG_CHAT_ID",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Токен Авито",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.avito.ru/token",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "client_credentials"
+            },
+            {
+              "name": "client_id",
+              "value": "={{ $('Настройки').first().json.AVITO_CLIENT_ID }}"
+            },
+            {
+              "name": "client_secret",
+              "value": "={{ $('Настройки').first().json.AVITO_CLIENT_SECRET }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Непрочитанные чаты",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "url": "={{ 'https://api.avito.ru/messenger/v2/accounts/' + $('Настройки').first().json.AVITO_USER_ID + '/chats' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "unread_only",
+              "value": "true"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Только новые",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s = $getWorkflowStaticData('global'); s.seen = s.seen || {};\nconst out = [];\nfor (const c of ($json.chats || [])) { const m = c.last_message || {}; const key = c.id + ':' + (m.id || m.created);\n  if (s.seen[key] || m.direction === 'out') continue; s.seen[key] = Date.now();\n  const ad = (c.context && c.context.value && c.context.value.title) || '';\n  out.push({ json: { tekst: 'Авито: ' + ad + '\\n' + ((m.content && m.content.text) || '[вложение]') } }); }\nfor (const k of Object.keys(s.seen)) if (Date.now() - s.seen[k] > 7 * 864e5) delete s.seen[k];\nreturn out;"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Сообщение в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Настройки').first().json.TG_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Настройки').first().json.TG_CHAT_ID, text: $json.tekst, disable_web_page_preview: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 5 минут": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Токен Авито",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Токен Авито": {
+      "main": [
+        [
+          {
+            "node": "Непрочитанные чаты",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Непрочитанные чаты": {
+      "main": [
+        [
+          {
+            "node": "Только новые",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только новые": {
+      "main": [
+        [
+          {
+            "node": "Сообщение в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
