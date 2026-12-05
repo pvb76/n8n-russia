@@ -1,0 +1,164 @@
+{
+  "name": "MAX-бот → заявка в Битрикс24 + ответ клиенту",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "MAX: новое событие",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "max-bot",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aMAX_TOKEN",
+              "name": "MAX_TOKEN",
+              "value": "токен бота MAX",
+              "type": "string"
+            },
+            {
+              "id": "aB24_WEBHOOK",
+              "name": "B24_WEBHOOK",
+              "value": "https://ВАШ.bitrix24.ru/rest/1/КЛЮЧ/",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Только сообщения",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const u = $('MAX: новое событие').first().json.body || {};\nif (u.update_type !== 'message_created' || !u.message) return [];\nconst m = u.message, sn = m.sender || {};\nreturn [{ json: { chat_id: (m.recipient || {}).chat_id, imya: sn.name || 'Без имени', user_id: sn.user_id, tekst: (m.body || {}).text || '(вложение)' } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Лид в Битрикс24",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Настройки').first().json.B24_WEBHOOK + 'crm.lead.add.json' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { TITLE: 'Заявка из MAX: ' + $json.imya, NAME: $json.imya, SOURCE_ID: 'OTHER', SOURCE_DESCRIPTION: 'MAX-бот', COMMENTS: $json.tekst + '\\nMAX user_id ' + $json.user_id } }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Ответ в MAX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://platform-api2.max.ru/messages?chat_id=' + $('Только сообщения').first().json.chat_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Настройки').first().json.MAX_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'Спасибо! Заявка №' + $json.result + ' принята, ответим в ближайшее время.' }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "MAX: новое событие": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Только сообщения",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только сообщения": {
+      "main": [
+        [
+          {
+            "node": "Лид в Битрикс24",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Лид в Битрикс24": {
+      "main": [
+        [
+          {
+            "node": "Ответ в MAX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

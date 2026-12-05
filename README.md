@@ -1,8 +1,8 @@
 # n8n для России: готовые сценарии под наши сервисы
 
-Рабочие сценарии [n8n](https://n8n.io) для того, чем малый бизнес в России пользуется каждый день: Битрикс24, 1С, ЮKassa, Авито, Kwork, Telegram, почта. Импортировали, заполнили узел «Настройки» — работает.
+Рабочие сценарии [n8n](https://n8n.io) для того, чем малый бизнес в России пользуется каждый день: Битрикс24, 1С, ЮKassa, Авито, Wildberries, Ozon, MAX, Kwork, Telegram, почта. Импортировали, заполнили узел «Настройки» — работает.
 
-Ready-to-import n8n workflows for Russian business services (Bitrix24, 1C OData, YooKassa, Avito, Kwork, Telegram). Free to run: no paid APIs, no LLM required.
+Ready-to-import n8n workflows for Russian business services (Bitrix24, 1C OData, YooKassa, Avito, Wildberries, Ozon, MAX messenger, Kwork, Telegram). Free to run: no paid APIs, no LLM required.
 
 ## Сценарии
 
@@ -16,6 +16,9 @@ Ready-to-import n8n workflows for Russian business services (Bitrix24, 1C OData,
 | [06](workflows/06-trendovik-ves-cifrovoj-mir.json) | Трендовик: что растёт в цифровом мире (без базы и без ИИ) | Каждый день считает слова в заголовках Google Трендов РФ, Хабра, vc.ru, Product Hunt и Hacker News. По понедельникам — что выросло за неделю и в скольких источниках. Память — внутри самого workflow. |
 | [07](workflows/07-github-razvedchik-skilly-mcp-n8n.json) | GitHub-разведчик: новые навыки, MCP и n8n за неделю | Ищет новые репозитории по темам, показывает звёзды и лицензию. Без ключа GitHub (лимит поиска 10 запросов в минуту соблюдён паузой). |
 | [08](workflows/08-kwork-svezhie-zakazy-v-telegram.json) | Kwork → свежие заказы по словам, пока откликов мало | Публичная страница заказов, не чаще раза в 10 минут. Главное на бирже — скорость: заказ приходит, пока откликов меньше 15. |
+| [09](workflows/09-wildberries-novye-zakazy-v-telegram.json) | Wildberries → новые заказы FBS в Telegram | Официальный API WB, метод /api/v3/orders/new. Сумма из salePrice (в копейках). Повторы не шлёт. |
+| [10](workflows/10-ozon-novye-otpravleniya-v-telegram.json) | Ozon → новые отправления к сборке в Telegram | Официальный Seller API Ozon, метод /v3/posting/fbs/list со статусом awaiting_packaging за 3 дня. Повторы не шлёт. |
+| [11](workflows/11-max-bot-zayavka-v-bitrix24.json) | MAX-бот → заявка в Битрикс24 + ответ клиенту | Мессенджер MAX: сообщение боту становится лидом в Битрикс24. Адрес узла «MAX: новое событие» подпишите на события через POST /subscriptions в API MAX. Собрано по документации dev.max.ru, на живом боте ещё не проверено. |
 
 ## Как подключить
 
@@ -29,6 +32,9 @@ Ready-to-import n8n workflows for Russian business services (Bitrix24, 1C OData,
 - **Токен Telegram:** [@BotFather](https://t.me/BotFather). Свой chat_id покажет [@userinfobot](https://t.me/userinfobot).
 - **Ключи Авито:** [developers.avito.ru](https://developers.avito.ru) → Мои приложения.
 - **ЮKassa:** shopId и секретный ключ — личный кабинет → Интеграция → Ключи API. Сценарий перепроверяет каждый платёж через API, поддельное уведомление не пройдёт.
+- **Wildberries:** Профиль → Интеграции по API, токен с категорией «Маркетплейс».
+- **Ozon:** Настройки → API-ключи, Client-Id и ключ с ролью на отправления.
+- **MAX:** бота создаёт [платформа MAX для бизнеса](https://dev.max.ru), токен — в настройках бота.
 - **1С OData:** Администрирование → Публикация на веб-сервере, отметьте документы в «Настройке стандартного интерфейса OData».
 
 ## Принципы

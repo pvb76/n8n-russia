@@ -1,0 +1,170 @@
+{
+  "name": "Wildberries → новые заказы FBS в Telegram",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Каждые 10 минут",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aWB_TOKEN",
+              "name": "WB_TOKEN",
+              "value": "токен WB с доступом «Маркетплейс»",
+              "type": "string"
+            },
+            {
+              "id": "aTG_BOT_TOKEN",
+              "name": "TG_BOT_TOKEN",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aTG_CHAT_ID",
+              "name": "TG_CHAT_ID",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Новые заказы WB (FBS)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "url": "https://marketplace-api.wildberries.ru/api/v3/orders/new",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Настройки').first().json.WB_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Только новые",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s = $getWorkflowStaticData('global'); s.seen = s.seen || {};\nconst out = [];\nfor (const o of ($json.orders || [])) { if (s.seen[o.id]) continue; s.seen[o.id] = Date.now();\n  out.push('• №' + o.id + ' ' + (o.article || '') + ' — ' + (Number(o.salePrice || 0) / 100).toLocaleString('ru-RU') + ' ₽'); }\nfor (const k of Object.keys(s.seen)) if (Date.now() - s.seen[k] > 30 * 864e5) delete s.seen[k];\nreturn out.length ? [{ json: { tekst: 'Wildberries: новых сборочных заданий ' + out.length + '\\n' + out.slice(0, 30).join('\\n') } }] : [];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Сообщение в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $('Настройки').first().json.TG_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $('Настройки').first().json.TG_CHAT_ID, text: $json.tekst, disable_web_page_preview: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 10 минут": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Новые заказы WB (FBS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Новые заказы WB (FBS)": {
+      "main": [
+        [
+          {
+            "node": "Только новые",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только новые": {
+      "main": [
+        [
+          {
+            "node": "Сообщение в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
